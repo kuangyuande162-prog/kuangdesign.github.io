@@ -101,7 +101,7 @@
 
         /* 时间线样式 */
         .timeline-line { position: absolute; left: 0.5rem; top: 1rem; bottom: -1rem; width: 1px; background: linear-gradient(to bottom, rgba(var(--accent-rgb),0.3) 0%, rgba(var(--text-rgb),0.05) 100%); }
-        .timeline-dot::before { content: ''; position: absolute; left: -1.75rem; top: 0.35rem; width: 8px; height: 8px; border-radius: 50%; background: rgba(var(--accent-rgb), 1); box-shadow: 0 0 12px rgba(var(--accent-rgb), 0.6); }
+        .timeline-dot::before { content: ''; position: absolute; left: -1.45rem; top: 0.35rem; width: 8px; height: 8px; border-radius: 50%; background: rgba(var(--accent-rgb), 1); box-shadow: 0 0 12px rgba(var(--accent-rgb), 0.6); }
 
         /* 技能标签悬浮动效 */
         .skill-tag { background: rgba(var(--text-rgb), 0.04); border: 1px solid rgba(var(--text-rgb), 0.08); transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1); }
@@ -716,8 +716,9 @@
         /* === 1. GLOBAL UI EFFECTS === */
         const observer = new IntersectionObserver((entries, obs) => { 
             entries.forEach(e => { if (e.isIntersecting) { e.target.classList.add('active'); obs.unobserve(e.target); } }); 
-        }, { threshold: 0.1 });
+        }, { threshold: 0.05, rootMargin: "0px 0px 50px 0px" });
         document.querySelectorAll('.reveal').forEach(el => observer.observe(el));
+        setTimeout(() => { document.querySelectorAll(".reveal:not(.active)").forEach(el => el.classList.add("active")); }, 300);
 
         window.addEventListener('scroll', () => {
             const winScroll = document.body.scrollTop || document.documentElement.scrollTop;
@@ -880,8 +881,8 @@
                     ptState.img = null; ptState.zh = ""; ptState.en = ""; ptState.error = null; 
                     if(promptFileInput) promptFileInput.value = ""; 
                     updateUI2(); 
-                    document.getElementById('prompt-result-section').classList.add('hidden'); 
-                    document.getElementById('prompt-result-section').classList.remove('flex'); 
+                    const rs = document.getElementById('prompt-result-section');
+                    rs.classList.add('hidden'); rs.style.display = 'none';
                     document.getElementById('prompt-empty-state').classList.remove('hidden'); 
                 });
             }
@@ -963,7 +964,9 @@
             aiState.error = null; updateUI1();
             const btn = document.getElementById('ai-generate-btn'); btn.disabled = true; btn.innerText = "RENDERING...";
             document.getElementById('ai-empty-state').classList.add('hidden'); document.getElementById('ai-result-img').classList.add('hidden');
-            document.getElementById('ai-loading-state').classList.remove('hidden'); document.getElementById('ai-loading-state').classList.add('flex');
+            const aiLoadingEl = document.getElementById('ai-loading-state');
+            aiLoadingEl.classList.remove('hidden');
+            aiLoadingEl.style.display = 'flex';
 
             try {
                 const scene = SCENES.find(s => s.id === aiState.scene)?.name; const gender = GENDERS.find(g => g.id === aiState.gender)?.name;
@@ -983,12 +986,21 @@
                 const b64 = result.candidates?.[0]?.content?.parts?.find(p => p.inlineData)?.inlineData?.data;
                 
                 if (b64) {
-                    document.getElementById('ai-result-img').src = `data:image/jpeg;base64,${b64}`;
+                    const imgSrc = `data:image/jpeg;base64,${b64}`;
+                    document.getElementById('ai-result-img').src = imgSrc;
                     document.getElementById('ai-result-img').classList.remove('hidden');
+                    const exportBtn = document.getElementById('ai-export-btn');
+                    exportBtn.classList.remove('hidden');
+                    exportBtn.onclick = () => {
+                        const a = document.createElement('a');
+                        a.href = imgSrc;
+                        a.download = 'ai-generated.jpg';
+                        a.click();
+                    };
                 } else throw new Error("API 未返回图像数据。");
             } catch (err) { aiState.error = err.message; document.getElementById('ai-empty-state').classList.remove('hidden'); } 
             finally {
-                document.getElementById('ai-loading-state').classList.add('hidden'); document.getElementById('ai-loading-state').classList.remove('flex');
+                aiLoadingEl.classList.add('hidden'); aiLoadingEl.style.display = 'none';
                 updateUI1(); btn.disabled = false; btn.innerText = "GENERATE ASSETS";
             }
         }
@@ -1003,7 +1015,9 @@
             ptState.error = null; updateUI2();
             const btn = document.getElementById('prompt-generate-btn'); btn.disabled = true; btn.innerText = "ANALYZING...";
             document.getElementById('prompt-empty-state').classList.add('hidden'); document.getElementById('prompt-result-section').classList.add('hidden'); document.getElementById('prompt-result-section').classList.remove('flex');
-            document.getElementById('prompt-loading-state').classList.remove('hidden'); document.getElementById('prompt-loading-state').classList.add('flex');
+            const ptLoadingEl = document.getElementById('prompt-loading-state');
+            ptLoadingEl.classList.remove('hidden');
+            ptLoadingEl.style.display = 'flex';
 
             try {
                 const mimeType = ptState.img.startsWith("data:") ? ptState.img.split(';')[0].split(':')[1] : "image/png";
@@ -1024,11 +1038,13 @@
                     const parsed = JSON.parse(txt);
                     ptState.zh = parsed.zh || "解析失败"; ptState.en = parsed.en || "Parse failed";
                     document.getElementById('prompt-result-zh').innerText = ptState.zh; document.getElementById('prompt-result-en').innerText = ptState.en;
-                    document.getElementById('prompt-result-section').classList.remove('hidden'); document.getElementById('prompt-result-section').classList.add('flex');
+                    const resultSection = document.getElementById('prompt-result-section');
+                    resultSection.classList.remove('hidden');
+                    resultSection.style.display = 'flex';
                 } else throw new Error("API 未返回有效的文本数据。");
             } catch (err) { ptState.error = err.message; document.getElementById('prompt-empty-state').classList.remove('hidden'); } 
             finally {
-                document.getElementById('prompt-loading-state').classList.add('hidden'); document.getElementById('prompt-loading-state').classList.remove('flex');
+                ptLoadingEl.classList.add('hidden'); ptLoadingEl.style.display = 'none';
                 updateUI2(); btn.disabled = false; btn.innerText = "ANALYZE IMAGE";
             }
         }
@@ -1047,9 +1063,20 @@
         
         // --- 🌞🌙 Theme Switcher Logic ---
         const themeToggle = document.getElementById('theme-toggle');
+        const iconMoon = document.getElementById('icon-moon');
+        const iconSun = document.getElementById('icon-sun');
         if (themeToggle) {
             themeToggle.addEventListener('click', () => {
                 document.body.classList.toggle('light-mode');
+                const isLight = document.body.classList.contains('light-mode');
+                if (iconMoon) {
+                    iconMoon.style.opacity = isLight ? '0' : '1';
+                    iconMoon.style.transform = isLight ? 'scale(0.5) rotate(90deg)' : 'scale(1) rotate(0deg)';
+                }
+                if (iconSun) {
+                    iconSun.style.opacity = isLight ? '1' : '0';
+                    iconSun.style.transform = isLight ? 'scale(1) rotate(0deg)' : 'scale(0.5) rotate(90deg)';
+                }
             });
         }
     </script>
